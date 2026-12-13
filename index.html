@@ -52,13 +52,12 @@
 
   <div class="controls">
     <input id="q" type="search" placeholder="Filter projects" aria-label="Filter projects">
-    <label><input id="liveOnly" type="checkbox"> Live sites only</label>
   </div>
 
-  <h2 id="liveHeading">Live sites</h2>
+  <h2 id="liveHeading">Featured</h2>
   <div class="grid" id="live"></div>
 
-  <h2 id="restHeading">Other projects</h2>
+  <h2 id="restHeading">More projects</h2>
   <div class="grid" id="rest"></div>
 
   <p class="note" id="status"></p>
@@ -70,6 +69,8 @@ const USER = "kevinlinxc";
 const SITE = `https://${USER}.github.io`;
 // Repos that are hidden from the directory (the site itself, forks are hidden automatically).
 const HIDE = new Set([`${USER}.github.io`]);
+// Shown at the top, in this order.
+const FEATURED = ["rubiks-captcha", "kevinlinxc.com", "pixel-brush", "vim-vim-revolution"];
 // Repos whose live site isn't their GitHub Pages copy.
 const LIVE_OVERRIDE = { "kevinlinxc.com": "https://kevinlinxc.com" };
 
@@ -128,11 +129,10 @@ function card(r) {
 
 function render() {
   const q = $("q").value.trim().toLowerCase();
-  const liveOnly = $("liveOnly").checked;
   const match = (r) => !q || `${r.name} ${r.description || ""} ${r.language || ""}`.toLowerCase().includes(q);
   const shown = repos.filter(match);
-  const live = shown.filter((r) => liveUrl(r));
-  const rest = liveOnly ? [] : shown.filter((r) => !liveUrl(r));
+  const live = FEATURED.map((n) => shown.find((r) => r.name === n)).filter(Boolean);
+  const rest = shown.filter((r) => !FEATURED.includes(r.name));
   $("live").replaceChildren(...live.map(card));
   $("rest").replaceChildren(...rest.map(card));
   $("liveHeading").hidden = live.length === 0;
@@ -172,7 +172,6 @@ async function load() {
 }
 
 $("q").addEventListener("input", render);
-$("liveOnly").addEventListener("change", render);
 load();
 </script>
 </body>
