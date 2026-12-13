@@ -72,7 +72,10 @@ const HIDE = new Set([`${USER}.github.io`]);
 // Shown at the top, in this order.
 const FEATURED = ["rubiks-captcha", "kevinlinxc.com", "pixel-brush", "vim-vim-revolution"];
 // Repos whose live site isn't their GitHub Pages copy.
-const LIVE_OVERRIDE = { "kevinlinxc.com": "https://kevinlinxc.com" };
+const LIVE_OVERRIDE = {
+  "kevinlinxc.com": "https://kevinlinxc.com",
+  "vim-vim-revolution": "https://vimvimrevolution.com/",
+};
 
 // Used only if the GitHub API can't be reached (for example, its rate limit).
 const FALLBACK = [
