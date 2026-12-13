@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kevin Lin · Projects</title>
+<meta name="description" content="A directory of Kevin Lin's projects and live demos.">
+<style>
+  :root {
+    --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --line: #e7e5e4;
+    --card: #ffffff; --accent: #2563eb; --live: #16a34a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0a09; --fg: #f5f5f4; --muted: #a8a29e; --line: #292524;
+            --card: #1c1917; --accent: #60a5fa; --live: #4ade80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 56px 20px 80px; }
+  header h1 { margin: 0 0 4px; font-size: 32px; letter-spacing: -0.02em; }
+  header p { margin: 0; color: var(--muted); }
+  header a { color: var(--accent); text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 32px 0 16px; }
+  .controls input[type=search] { flex: 1 1 240px; padding: 10px 12px; font: inherit; color: var(--fg);
+                    background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  .controls label { white-space: nowrap; color: var(--muted); font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+       margin: 36px 0 12px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 16px; word-break: break-word; }
+  .card h3 a { color: inherit; text-decoration: none; }
+  .card h3 a:hover { color: var(--accent); }
+  .card p { margin: 0; color: var(--muted); font-size: 14px; flex: 1; }
+  .meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); align-items: center; }
+  .meta a { color: var(--accent); text-decoration: none; font-weight: 500; }
+  .meta a.live { color: var(--live); }
+  .meta a:hover { text-decoration: underline; }
+  .empty, .note { color: var(--muted); font-size: 14px; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kevin Lin</h1>
+    <p>Things I've built. Portfolio at <a href="https://kevinlinxc.com">kevinlinxc.com</a>, code on <a href="https://github.com/kevinlinxc">GitHub</a>.</p>
+  </header>
+
+  <div class="controls">
+    <input id="q" type="search" placeholder="Filter projects" aria-label="Filter projects">
+    <label><input id="liveOnly" type="checkbox"> Live sites only</label>
+  </div>
+
+  <h2 id="liveHeading">Live sites</h2>
+  <div class="grid" id="live"></div>
+
+  <h2 id="restHeading">Other projects</h2>
+  <div class="grid" id="rest"></div>
+
+  <p class="note" id="status"></p>
+  <footer>This list updates itself from GitHub.</footer>
+</main>
+
+<script>
+const USER = "kevinlinxc";
+const SITE = `https://${USER}.github.io`;
+// Repos that are hidden from the directory (the site itself, forks are hidden automatically).
+const HIDE = new Set([`${USER}.github.io`]);
+// Repos whose live site isn't their GitHub Pages copy.
+const LIVE_OVERRIDE = { "kevinlinxc.com": "https://kevinlinxc.com" };
+
+// Used only if the GitHub API can't be reached (for example, its rate limit).
+const FALLBACK = [
+  {name:"rubiks-captcha", has_pages:true},
+  {name:"pixel-brush", has_pages:true},
+  {name:"kevinlinxc.com", description:"My website."},
+  {name:"badapple-strava"}, {name:"pokerogue-biomes"}, {name:"badapple-fly"},
+  {name:"badapple-sleep"}, {name:"vim-vim-revolution"}, {name:"breakout"}, {name:"mixtap"},
+  {name:"drippy"}, {name:"max-brainrot"}, {name:"viewlingo"}, {name:"AugmentedChords"},
+  {name:"badapple-augmentos"}, {name:"bad-apple-manim"}, {name:"badapple-pdf"},
+  {name:"DethesaurizeBot"}, {name:"ReddYT"}, {name:"streamlit-yt-downloader"},
+  {name:"badapple-irl"}, {name:"B-Flat"}, {name:"instagram-unfollow"},
+  {name:"xkcdrandomizer"}, {name:"DeSynthesia"}, {name:"gh-syntax-highlighting-previewer"},
+  {name:"PDFHeaderAdder"}, {name:"ShopifyBackend"}, {name:"AutoscrollSidekick"},
+  {name:"UnpauseFFRK"}, {name:"OmenBot"}, {name:"ArtRater"}, {name:"radonAnalysis"},
+  {name:"recaptchapage"}, {name:"NurseAnnieBot"},
+  {name:"AdventOfCode2025"}, {name:"AdventOfCode2024"}, {name:"AdventOfCode2022"}, {name:"AdventOfCode2021"}
+];
+
+const $ = (id) => document.getElementById(id);
+let repos = [];
+
+function liveUrl(r) {
+  // A repo's own Pages site lives at /<repo>/. Repos without Pages may still set a homepage.
+  if (LIVE_OVERRIDE[r.name]) return LIVE_OVERRIDE[r.name];
+  if (r.has_pages) return `${SITE}/${r.name}/`;
+  return null;
+}
+
+function el(tag, attrs = {}, text) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function card(r) {
+  const c = el("article", {class: "card"});
+  const h = el("h3");
+  h.append(el("a", {href: liveUrl(r) || r.html_url}, r.name));
+  c.append(h);
+  c.append(el("p", {}, r.description || ""));
+  const m = el("div", {class: "meta"});
+  const live = liveUrl(r);
+  if (live) m.append(el("a", {href: live, class: "live"}, "Open site"));
+  if (r.homepage && r.homepage !== live && !r.homepage.startsWith(`${SITE}/${r.name}`))
+    m.append(el("a", {href: r.homepage}, "Website"));
+  m.append(el("a", {href: r.html_url}, "Code"));
+  if (r.language) m.append(el("span", {}, r.language));
+  if (r.stargazers_count) m.append(el("span", {}, `★ ${r.stargazers_count}`));
+  c.append(m);
+  return c;
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const liveOnly = $("liveOnly").checked;
+  const match = (r) => !q || `${r.name} ${r.description || ""} ${r.language || ""}`.toLowerCase().includes(q);
+  const shown = repos.filter(match);
+  const live = shown.filter((r) => liveUrl(r));
+  const rest = liveOnly ? [] : shown.filter((r) => !liveUrl(r));
+  $("live").replaceChildren(...live.map(card));
+  $("rest").replaceChildren(...rest.map(card));
+  $("liveHeading").hidden = live.length === 0;
+  $("restHeading").hidden = rest.length === 0;
+  $("status").textContent = live.length + rest.length === 0 ? "No projects match." : "";
+}
+
+function normalize(list) {
+  return list
+    .filter((r) => !r.fork && !r.private && !r.archived && !HIDE.has(r.name))
+    .map((r) => ({ html_url: `https://github.com/${USER}/${r.name}`, ...r }))
+    .sort((a, b) => (b.pushed_at || "").localeCompare(a.pushed_at || ""));
+}
+
+async function load() {
+  const cacheKey = "repos-v1";
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+    if (cached) { repos = normalize(cached); render(); return; }
+  } catch {}
+  try {
+    let all = [];
+    for (let page = 1; page <= 5; page++) {
+      const res = await fetch(`https://api.github.com/users/${USER}/repos?per_page=100&page=${page}&type=owner`);
+      if (!res.ok) throw new Error(res.status);
+      const batch = await res.json();
+      all = all.concat(batch.map(({name, description, html_url, homepage, has_pages, fork, private: p, archived, language, stargazers_count, pushed_at}) =>
+        ({name, description, html_url, homepage, has_pages, fork, private: p, archived, language, stargazers_count, pushed_at})));
+      if (batch.length < 100) break;
+    }
+    try { sessionStorage.setItem(cacheKey, JSON.stringify(all)); } catch {}
+    repos = normalize(all);
+  } catch {
+    repos = normalize(FALLBACK);
+  }
+  render();
+}
+
+$("q").addEventListener("input", render);
+$("liveOnly").addEventListener("change", render);
+load();
+</script>
+</body>
+</html>
